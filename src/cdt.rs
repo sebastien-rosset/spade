@@ -1018,24 +1018,17 @@ where
                 let tolerance = (1e-12 * scale) * (1e-12 * scale);
                 let opposites = [edge.opposite_vertex(), edge.rev().opposite_vertex()]
                     .map(|v| v.map(|v| v.fix()));
-                let location = self.locate_with_hint(position, a);
-                let found = match location {
-                    PositionInTriangulation::OnVertex(vertex) => Some(vertex),
-                    _ => None,
-                };
-                let existing = found.or_else(|| {
-                    [a, b, current, end]
-                        .into_iter()
-                        .chain(opposites.into_iter().flatten())
-                        .find(|v| {
-                            let vertex = self.vertex(*v).position().to_f64();
-                            vertex.distance_2(position.to_f64()) <= tolerance
-                        })
-                });
+                let nearby = [a, b, current, end]
+                    .into_iter()
+                    .chain(opposites.into_iter().flatten())
+                    .find(|v| {
+                        let vertex = self.vertex(*v).position().to_f64();
+                        vertex.distance_2(position.to_f64()) <= tolerance
+                    });
                 // Splitting the crossed edge itself is enough if the new vertex can be connected to the
                 // four corners around the edge. Both halves stay constraints, so nothing has to be
                 // connected again.
-                if existing.is_none() && self.can_split_in_place(conflict, position) {
+                if nearby.is_none() && self.can_split_in_place(conflict, position) {
                     math::validate_vertex(&new_vertex)
                         .expect("Invalid split position. This is a bug in spade.");
                     let vertex = append_unconnected_vertex(self.s_mut(), new_vertex);
@@ -1059,6 +1052,12 @@ where
                     break;
                 }
 
+                // Otherwise the position may be anywhere, also on a vertex further away.
+                let location = self.locate_with_hint(position, a);
+                let existing = match location {
+                    PositionInTriangulation::OnVertex(vertex) => Some(vertex),
+                    _ => nearby,
+                };
                 if existing.is_none_or(is_split) {
                     self.undirected_edge_data_mut(conflict.as_undirected())
                         .unmake_constraint_edge();
