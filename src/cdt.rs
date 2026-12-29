@@ -2857,6 +2857,25 @@ mod test {
         prop_test_bulk_load_cdt_stable_impl(points, edges)
     }
 
+    #[test]
+    fn test_split_constraints_terminates() {
+        let mut cdt = Cdt::new();
+        // Adding the last segment used to never return.
+        for [(ax, ay), (bx, by)] in [
+            [(6., 0.), (1., 0.)],
+            [(5., 3.), (7., 4.)],
+            [(0., 1.), (0., 6.)],
+            [(5., 1.), (4., 5.)],
+            [(6., 0.), (3., 5.)],
+            [(4., 0.), (6., 6.)],
+        ] {
+            let a = cdt.insert(Point2::new(ax, ay)).unwrap();
+            let b = cdt.insert(Point2::new(bx, by)).unwrap();
+            let edges = cdt.add_constraint_and_split(a, b, |p| p);
+            check_returned_edges(&cdt, &edges, a, b);
+        }
+    }
+
     fn check_returned_edges<S: crate::SpadeNum>(
         cdt: &ConstrainedDelaunayTriangulation<Point2<S>>,
         edges: &[FixedDirectedEdgeHandle],
